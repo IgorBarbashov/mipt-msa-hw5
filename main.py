@@ -1,34 +1,55 @@
+import cProfile
+import pstats
+import tracemalloc
+from collections import Counter
+
 import requests
+
 
 def get_text(url):
     response = requests.get(url)
     return response.text
 
-def count_word_frequencies(url, word):
-    text = get_text(url)
-    words = text.split()
-    count = 0
-    for w in words:
-        if w == word:
-            count += 1
-    return count
+
+def get_text_frequencies_counts(text):
+    return Counter(text.split())
+
 
 def main():
-    words_file = "words.txt"
     url = "https://eng.mipt.ru/why-mipt/"
+    words_file = "words.txt"
 
-    words_to_count = []
-    with open(words_file, 'r') as file:
+    text = get_text(url)
+    text_frequencies_counts = get_text_frequencies_counts(text)
+    words_frequencies_counts = {}
+
+    with open(words_file, "r") as file:
         for line in file:
             word = line.strip()
-            if word:
-                words_to_count.append(word)
+            if word and word not in words_frequencies_counts:
+                words_frequencies_counts[word] = (
+                    text_frequencies_counts[word]
+                    if word in text_frequencies_counts
+                    else 0
+                )
 
-    frequencies = {}
-    for word in words_to_count:
-        frequencies[word] = count_word_frequencies(url, word)
-    
-    print(frequencies)
+    print(words_frequencies_counts)
+
 
 if __name__ == "__main__":
+    tracemalloc.start()
+
+    profiler = cProfile.Profile()
+    profiler.enable()
+
     main()
+
+    profiler.disable()
+    current, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+
+    print(f"\nCurrent memory usage: {current / 1024:.1f} KiB")
+    print(f"Peak memory usage:    {peak / 1024:.1f} KiB\n")
+
+    stats = pstats.Stats(profiler)
+    stats.sort_stats("cumulative").print_stats(20)
